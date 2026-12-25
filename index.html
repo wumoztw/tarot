@@ -258,16 +258,37 @@
       modalBadge.className = "modal-badge" + (isReversed ? " rev" : "");
 
       if (info) {
+        const upZh = info.meaning_up_zh || "";
+        const revZh = info.meaning_rev_zh || "";
+        const upEn = info.meaning_up || "—";
+        const revEn = info.meaning_rev || "—";
+
+        const renderBilingual = (zhText, enText, targetEl) => {
+          targetEl.textContent = "";
+          if (zhText) {
+            const pZh = document.createElement("div");
+            pZh.textContent = zhText;
+            pZh.style.marginBottom = "6px";
+            targetEl.appendChild(pZh);
+          }
+          const pEn = document.createElement("div");
+          pEn.textContent = enText;
+          pEn.style.fontSize = "12.5px";
+          pEn.style.color = "#5a7264";
+          pEn.style.lineHeight = "1.6";
+          targetEl.appendChild(pEn);
+        };
+
         if (isReversed) {
           modalPrimaryLabel.textContent = "目前位置：逆位意義（Reversed Meaning）";
-          modalPrimaryText.textContent = info.meaning_rev || "—";
+          renderBilingual(revZh, revEn, modalPrimaryText);
           modalSecondaryLabel.textContent = "參考對照：正位意義（Upright Meaning）";
-          modalSecondaryText.textContent = info.meaning_up || "—";
+          renderBilingual(upZh, upEn, modalSecondaryText);
         } else {
           modalPrimaryLabel.textContent = "目前位置：正位意義（Upright Meaning）";
-          modalPrimaryText.textContent = info.meaning_up || "—";
+          renderBilingual(upZh, upEn, modalPrimaryText);
           modalSecondaryLabel.textContent = "參考對照：逆位意義（Reversed Meaning）";
-          modalSecondaryText.textContent = info.meaning_rev || "—";
+          renderBilingual(revZh, revEn, modalSecondaryText);
         }
         modalDescText.textContent = info.desc || "";
         modalDetails.hidden = !info.desc;
