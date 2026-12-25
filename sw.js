@@ -1,9 +1,10 @@
-const CACHE_NAME = 'tarot-pwa-v1';
+const CACHE_NAME = 'tarot-pwa-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './data/tarot-meanings.json'
 ];
 
 self.addEventListener('install', (event) => {
