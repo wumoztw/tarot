@@ -166,6 +166,26 @@
     }
     .modal-details p { margin: 10px 0 0; font-size: 13px; line-height: 1.75; color: #3a5445; }
     .modal-credit { margin-top: 16px; font-size: 11px; color: var(--muted); }
+
+    .share-actions {
+      display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+      margin-top: 14px; opacity: 0; pointer-events: none; transition: opacity .4s;
+    }
+    .share-actions.show { opacity: 1; pointer-events: auto; }
+    .share-btn {
+      padding: 8px 18px; font-size: 13px; letter-spacing: .08em; font-family: inherit;
+      color: var(--ink); background: rgba(255,255,255,.78);
+      border: 1px solid #b9d3b0; border-radius: 999px; cursor: pointer;
+      transition: background .15s, transform .15s, border-color .15s;
+    }
+    .share-btn:hover:not(:disabled) {
+      background: #fff; border-color: var(--grass-deep); transform: translateY(-1px);
+    }
+    .share-btn:disabled { opacity: .55; cursor: default; }
+    .share-status {
+      margin-top: 8px; min-height: 18px; font-size: 12px; color: var(--grass-deep);
+      letter-spacing: .06em;
+    }
   </style>
 </head>
 <body>
@@ -180,6 +200,11 @@
     <p id="tap-hint" class="tap-hint">點擊任一張已翻開的牌，可查看 Waite 1910 原典牌義（中英對照）</p>
 
     <button id="draw-button" class="draw-button" type="button">抽牌</button>
+    <div id="share-actions" class="share-actions" aria-label="分享結果">
+      <button id="share-img-btn" class="share-btn" type="button">分享結果圖</button>
+      <button id="copy-text-btn" class="share-btn" type="button">複製文字</button>
+    </div>
+    <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
     <p class="foot">Rider-Waite 牌面與原典牌義（公有領域）・牌背字形 pona 取自 sitelen seli kiwen（OFL）</p>
   </main>
 
@@ -372,13 +397,254 @@
       return card;
     }
 
+    const shareActions = document.getElementById("share-actions");
+    const shareImgBtn = document.getElementById("share-img-btn");
+    const copyTextBtn = document.getElementById("copy-text-btn");
+    const shareStatus = document.getElementById("share-status");
+    let currentDraw = [];
+    let statusTimer = null;
+
+    function showShareStatus(msg) {
+      shareStatus.textContent = msg;
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => { shareStatus.textContent = ""; }, 3000);
+    }
+
+    function formatToday() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}/${m}/${day}`;
+    }
+
+    function buildShareText() {
+      const lines = [`🔮 塔羅牌占卜結果（${formatToday()}）`, ""];
+      currentDraw.forEach(({ cardIndex, isReversed }, i) => {
+        const name = TAROT_CARDS[cardIndex];
+        const ori = isReversed ? "逆位" : "正位";
+        const info = tarotMeanings && tarotMeanings[cardIndex];
+        const en = info ? ` (${info.name_en})` : "";
+        const zh = info ? (isReversed ? info.meaning_rev_zh : info.meaning_up_zh) : "";
+        lines.push(`${i + 1}. ${name}${en}｜${ori}`);
+        if (zh) lines.push(`   ${zh}`);
+      });
+      lines.push("", "https://wumoztw.github.io/tarot/");
+      return lines.join("\n");
+    }
+
+    async function copyResultText() {
+      if (!currentDraw.length) return;
+      const text = buildShareText();
+      try {
+        await navigator.clipboard.writeText(text);
+        showShareStatus("已複製占卜結果文字！");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showShareStatus("已複製占卜結果文字！");
+      }
+    }
+
+    function loadCardImage(src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    async function generateResultCanvas() {
+      const W = 1080, H = 900;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      // 背景漸層
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, "#cfe8f7");
+      bg.addColorStop(0.58, "#eef7fb");
+      bg.addColorStop(1, "#f6faee");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // 底部草地丘陵
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = "#c5e0ac";
+      ctx.beginPath(); ctx.ellipse(190, H + 40, 420, 220, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#b4d79a";
+      ctx.beginPath(); ctx.ellipse(880, H + 50, 460, 210, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#a3cb88";
+      ctx.beginPath(); ctx.ellipse(540, H + 60, 520, 170, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      const fontStack = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#2f4a3c";
+      ctx.font = `500 42px ${fontStack}`;
+      ctx.fillText("抽個塔羅牌，解決你心中的疑惑", W / 2, 118);
+
+      ctx.fillStyle = "#6f8a7a";
+      ctx.font = `400 22px ${fontStack}`;
+      ctx.fillText(formatToday(), W / 2, 162);
+
+      ctx.fillStyle = "#7cae6a";
+      ctx.fillRect(W / 2 - 36, 188, 72, 3);
+
+      // 繪製五張牌
+      const count = currentDraw.length;
+      const cardW = 172;
+      const cardH = Math.round(cardW * 5 / 3);
+      const gap = 26;
+      const totalW = count * cardW + (count - 1) * gap;
+      const startX = (W - totalW) / 2;
+      const startY = 250;
+
+      const imgs = await Promise.all(
+        currentDraw.map(({ cardIndex }) => loadCardImage(`${IMAGE_BASE_URL}${cardIndex}.jpg`))
+      );
+
+      currentDraw.forEach(({ cardIndex, isReversed }, i) => {
+        const x = startX + i * (cardW + gap);
+        const y = startY;
+        const name = TAROT_CARDS[cardIndex];
+        const img = imgs[i];
+
+        ctx.save();
+        ctx.shadowColor = "rgba(60, 100, 80, 0.22)";
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = "#ffffff";
+        drawRoundedRect(ctx, x, y, cardW, cardH, 12);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        drawRoundedRect(ctx, x, y, cardW, cardH, 12);
+        ctx.clip();
+        if (img) {
+          if (isReversed) {
+            ctx.translate(x + cardW / 2, y + cardH / 2);
+            ctx.rotate(Math.PI);
+            ctx.drawImage(img, -cardW / 2, -cardH / 2, cardW, cardH);
+          } else {
+            ctx.drawImage(img, x, y, cardW, cardH);
+          }
+        } else {
+          ctx.fillStyle = "#f2f7ee";
+          ctx.fillRect(x, y, cardW, cardH);
+          ctx.fillStyle = "#2f4a3c";
+          ctx.font = `500 24px ${fontStack}`;
+          ctx.fillText(name, x + cardW / 2, y + cardH / 2 + 8);
+        }
+        ctx.restore();
+
+        // 牌名
+        ctx.fillStyle = "#2f4a3c";
+        ctx.font = `500 24px ${fontStack}`;
+        ctx.fillText(name, x + cardW / 2, y + cardH + 46);
+
+        // 正逆位標籤
+        const oriText = isReversed ? "逆位" : "正位";
+        const pillW = 72, pillH = 30;
+        const pillX = x + (cardW - pillW) / 2;
+        const pillY = y + cardH + 62;
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+        ctx.strokeStyle = isReversed ? "#4f8fb8" : "#7cae6a";
+        ctx.lineWidth = 1.5;
+        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 15);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isReversed ? "#4f8fb8" : "#4f8a4b";
+        ctx.font = `400 17px ${fontStack}`;
+        ctx.fillText(oriText, x + cardW / 2, pillY + 21);
+      });
+
+      ctx.fillStyle = "#6f8a7a";
+      ctx.font = `400 18px ${fontStack}`;
+      ctx.fillText("wumoztw.github.io/tarot", W / 2, H - 46);
+
+      return canvas;
+    }
+
+    async function shareResultImage() {
+      if (!currentDraw.length) return;
+      shareImgBtn.disabled = true;
+      showShareStatus("正在產生結果圖…");
+      try {
+        const canvas = await generateResultCanvas();
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        if (!blob) throw new Error("無法產生圖片");
+
+        const dateSlug = formatToday().replaceAll("/", "");
+        const filename = `tarot-${dateSlug}.png`;
+        const file = new File([blob], filename, { type: "image/png" });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: "塔羅牌占卜結果",
+            text: `塔羅牌占卜結果（${formatToday()}）`
+          });
+          showShareStatus("已開啟分享！");
+        } else {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showShareStatus("已下載結果圖（PNG）！");
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          showShareStatus("");
+        } else {
+          showShareStatus("產生圖片失敗，請稍後再試。");
+        }
+      } finally {
+        shareImgBtn.disabled = false;
+      }
+    }
+
+    copyTextBtn.addEventListener("click", copyResultText);
+    shareImgBtn.addEventListener("click", shareResultImage);
+
     function drawAndDisplayTarot() {
       button.disabled = true;
       tapHint.classList.remove("show");
+      shareActions.classList.remove("show");
+      shareStatus.textContent = "";
       displayArea.innerHTML = "";
+      currentDraw = [];
 
       const cards = shuffledIndices().slice(0, NUM_CARDS_TO_DRAW).map((idx) => {
-        const card = buildCard(idx, Math.random() < 0.5);
+        const isReversed = Math.random() < 0.5;
+        currentDraw.push({ cardIndex: idx, isReversed });
+        const card = buildCard(idx, isReversed);
         displayArea.appendChild(card.parentElement);
         return card;
       });
@@ -390,6 +656,7 @@
         button.disabled = false;
         button.textContent = "重新抽牌";
         tapHint.classList.add("show");
+        shareActions.classList.add("show");
       }, 400 + cards.length * FLIP_DELAY + 600);
     }
 
