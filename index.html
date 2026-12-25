@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>抽個塔羅牌，解決你心中的疑惑</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#4f8a4b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="塔羅牌">
   <style>
     :root {
       --sky1: #cfe8f7; --sky2: #eef7fb;
@@ -216,6 +222,14 @@
     }
 
     button.addEventListener("click", drawAndDisplayTarot);
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch((err) => {
+          console.warn("Service Worker 註冊失敗:", err);
+        });
+      });
+    }
   </script>
 </body>
 </html>
