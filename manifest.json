@@ -1,0 +1,20 @@
+{
+  "name": "塔羅牌占卜",
+  "short_name": "塔羅牌",
+  "description": "靜下心，想著你的問題，抽五張塔羅牌解決你心中的疑惑。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#cfe8f7",
+  "theme_color": "#4f8a4b",
+  "lang": "zh-TW",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
